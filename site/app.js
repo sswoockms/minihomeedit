@@ -59,13 +59,19 @@ function today() {
 }
 
 function applyTheme() {
-  const T = Object.assign({ cover: "#abd3db", frame: "#ededed", tab: "#3a97b4", accent: "#ff7c80", title: "#3a97b4", bgColor: "#e6e6e6", bgPattern: "grid", bgImage: "" }, D.theme || {});
+  const T = Object.assign({ cover: "#abd3db", frame: "#ededed", tab: "#3a97b4", accent: "#ff7c80", title: "#3a97b4", bgColor: "#e6e6e6", bgPattern: "grid", bgImage: "", bgBlur: 0 }, D.theme || {});
   const r = document.documentElement.style;
   [["cover", "--cover"], ["frame", "--frame"], ["tab", "--tab"], ["accent", "--accent"], ["title", "--title"], ["bgColor", "--bg"]]
     .forEach(([k, v]) => { if (isHex(T[k])) r.setProperty(v, T[k]); });
   const bg = $("#bg");
-  bg.dataset.pattern = ["grid", "dot", "none"].includes(T.bgPattern) ? T.bgPattern : "grid";
-  if (T.bgImage) { bg.style.backgroundImage = cssUrl(T.bgImage); bg.dataset.pattern = "image"; }
+  bg.style.backgroundImage = bg.style.filter = bg.style.inset = "";
+  bg.dataset.pattern = ["grid", "dot", "halftone", "dotgrid", "ripple", "none"].includes(T.bgPattern) ? T.bgPattern : "grid";
+  if (T.bgImage) {
+    bg.style.backgroundImage = cssUrl(T.bgImage);
+    bg.dataset.pattern = "image";
+    const b = Math.min(20, Math.max(0, +T.bgBlur || 0));
+    if (b) { bg.style.filter = `blur(${b}px)`; bg.style.inset = `-${b * 2}px`; }
+  }
 }
 
 const lightbox = (() => {

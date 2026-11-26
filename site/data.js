@@ -25,8 +25,10 @@ window.SITE_DATA = {
      accent     : 포인트 색 (LIKE, 날짜 등)
      title      : 제목·소제목 글자색
      bgColor    : 다이어리 바깥 배경색
-     bgPattern  : 바깥 배경 무늬 "grid"(모눈) / "dot"(물방울) / "none"(없음)
-     bgImage    : 바깥 배경 이미지. 넣으면 무늬 대신 이미지가 보입니다. */
+     bgPattern  : 바깥 배경 무늬 "grid"(모눈) / "dot"(물방울) / "halftone"(엇갈린 물방울)
+                  / "dotgrid"(점선 모눈) / "ripple"(동심원 물결) / "none"(없음)
+     bgImage    : 바깥 배경 이미지. 넣으면 무늬 대신 이미지가 보입니다.
+     bgBlur     : 배경 이미지 흐림 정도 0~20 (0이면 흐리지 않음) */
   theme: {
     cover: "#abd3db",
     frame: "#ededed",
@@ -35,7 +37,8 @@ window.SITE_DATA = {
     title: "#3a97b4",
     bgColor: "#e6e6e6",
     bgPattern: "grid",
-    bgImage: ""
+    bgImage: "",
+    bgBlur: 0
   },
 
   /* 프로필 (다이어리 오른쪽 페이지)

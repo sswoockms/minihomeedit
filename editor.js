@@ -7,7 +7,8 @@ const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
 const BASE = "site/";
 const SITE_FILES = ["index.html", "style.css", "app.js"];
 const TAB_DEFS = [["home", "홈"], ["gallery", "갤러리"], ["calendar", "캘린더"], ["music", "음악"], ["trpg", "TRPG"], ["backup", "백업"]];
-const THEME_DEF = { cover: "#abd3db", frame: "#ededed", tab: "#3a97b4", accent: "#ff7c80", title: "#3a97b4", bgColor: "#e6e6e6", bgPattern: "grid", bgImage: "" };
+const THEME_DEF = { cover: "#abd3db", frame: "#ededed", tab: "#3a97b4", accent: "#ff7c80", title: "#3a97b4", bgColor: "#e6e6e6", bgPattern: "grid", bgImage: "", bgBlur: 0 };
+const PATTERNS = [["grid", "모눈"], ["dot", "물방울"], ["halftone", "엇갈린 물방울"], ["dotgrid", "점선 모눈"], ["ripple", "동심원 물결"], ["none", "없음"]];
 const THEME_FIELDS = [["cover", "표지"], ["frame", "표지 안쪽 판"], ["tab", "목차 스티커"], ["accent", "포인트"], ["title", "제목 글자"], ["bgColor", "바깥 배경"]];
 const MAX_HOME_IMAGES = 4;
 const defName = id => (TAB_DEFS.find(x => x[0] === id) || [])[1] || id;
@@ -86,7 +87,8 @@ function normalize(src) {
   if (d.site.profileSide !== "right") d.site.profileSide = "left";
   d.theme = Object.assign({}, THEME_DEF, d.theme || {});
   THEME_FIELDS.forEach(([k]) => { if (!/^#[0-9a-f]{6}$/i.test(d.theme[k] || "")) d.theme[k] = THEME_DEF[k]; });
-  if (!["grid", "dot", "none"].includes(d.theme.bgPattern)) d.theme.bgPattern = "grid";
+  if (!PATTERNS.some(p => p[0] === d.theme.bgPattern)) d.theme.bgPattern = "grid";
+  d.theme.bgBlur = Math.min(20, Math.max(0, Math.round(+d.theme.bgBlur || 0)));
   d.profile = Object.assign({ mood: "", avatar: "", name: "", handle: "", intro: "", like: [], ng: [], links: [] }, d.profile || {});
   ["like", "ng", "links"].forEach(k => { if (!Array.isArray(d.profile[k])) d.profile[k] = []; });
   const seen = new Set();
@@ -342,8 +344,9 @@ function tabSite() {
     ...THEME_FIELDS.map(([k, name]) => colorRow(t, k, name, THEME_DEF[k])),
     el("p", { class: "sub" }, "색 칸을 누르면 스포이드가 있는 색상 선택 창이 열립니다."),
     el("h3", null, "바깥 배경"),
-    select(t, "bgPattern", "무늬", [["grid", "모눈"], ["dot", "물방울"], ["none", "없음"]]),
-    imageField(t, "bgImage", "배경 이미지", { folder: "images/background", hint: "넣으면 무늬 대신 이미지가 화면을 채웁니다." })
+    select(t, "bgPattern", "무늬", PATTERNS, "배경 이미지를 넣으면 무늬는 표시되지 않습니다."),
+    imageField(t, "bgImage", "배경 이미지", { folder: "images/background", hint: "넣으면 무늬 대신 이미지가 화면을 채웁니다." }),
+    blurRow(t)
   ];
 }
 function tabProfile() {
@@ -950,6 +953,15 @@ async function boot() {
   layoutPreview();
   pushPreview();
   if (location.protocol === "file:") toast("파일을 직접 열면 미리보기가 동작하지 않습니다. Netlify 등에 올린 주소로 열어주세요.", true);
+}
+function blurRow(t) {
+  const out = el("span", { class: "sub" });
+  const show = () => { out.textContent = t.bgBlur ? `${t.bgBlur}px` : "흐리지 않음"; };
+  const r = el("input", { type: "range", min: 0, max: 20, step: 1 });
+  r.value = t.bgBlur || 0;
+  r.addEventListener("input", () => { t.bgBlur = +r.value; show(); changed(); });
+  show();
+  return row("이미지 흐림", el("div", { class: "colors" }, r, out), "배경 이미지를 넣었을 때만 적용됩니다. 숫자가 클수록 흐려집니다.");
 }
 boot();
 })();
