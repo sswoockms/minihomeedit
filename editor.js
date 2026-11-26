@@ -212,6 +212,7 @@ function imageField(obj, key, label, o = {}) {
     const u = previewUrl(obj[key]);
     th.style.backgroundImage = u ? `url("${u.replace(/"/g, "%22")}")` : "";
     th.classList.toggle("empty", !u);
+    if (cb) cb.paint();
   };
   inp.addEventListener("input", () => { obj[key] = inp.value.trim(); paint(); if (o.onInput) o.onInput(); changed(); });
   const file = el("input", { type: "file", accept: o.accept || "image/*", hidden: true });
@@ -227,8 +228,58 @@ function imageField(obj, key, label, o = {}) {
       changed();
     } catch {}
   });
+  const cb = o.ratio ? cropBox(obj, key, o) : null;
   paint();
-  return row(label, el("div", { class: "imgf" }, th, inp, el("button", { class: "btn sm", type: "button", onclick: () => file.click() }, "올리기"), file), o.hint);
+  const r = row(label, el("div", { class: "imgf" }, th, inp, el("button", { class: "btn sm", type: "button", onclick: () => file.click() }, "올리기"), file), o.hint);
+  if (cb) { r.append(cb.node); cb.paint(); }
+  return r;
+}
+function cropBox(obj, key, o) {
+  const ratio = o.ratio, round = o.round;
+  const ck = key === "src" ? "crop" : key + "Crop";
+  const get = () => Object.assign({ z: 100, x: 50, y: 50 }, obj[ck] || {});
+  const img = el("img", { alt: "", draggable: false });
+  const frame = el("div", { class: "crop-frame" + (round ? " round" : "") }, img);
+  frame.style.aspectRatio = ratio;
+  const outs = {};
+  const set = (k, v) => {
+    const c = get();
+    c[k] = v;
+    obj[ck] = c.z === 100 && c.x === 50 && c.y === 50 ? undefined : c;
+    if (!obj[ck]) delete obj[ck];
+    box.paint();
+    changed();
+  };
+  const sl = (k, label, min, max, unit) => {
+    const r = el("input", { type: "range", min, max, step: 1 });
+    const out = el("span", { class: "sub" });
+    r.addEventListener("input", () => set(k, +r.value));
+    outs[k] = { r, out, unit };
+    return el("label", { class: "crop-sl" }, el("span", null, label), r, out);
+  };
+  const reset = el("button", { class: "btn sm", type: "button", onclick: () => { delete obj[ck]; box.paint(); changed(); } }, "원래대로");
+  const ctl = el("div", { class: "crop-ctl" },
+    sl("z", "확대", 100, 400, "%"), sl("x", "좌우", 0, 100, "%"), sl("y", "위아래", 0, 100, "%"), reset);
+  const node = el("div", { class: "crop" }, frame, ctl);
+  const box = {
+    node,
+    paint() {
+      const u = previewUrl(obj[key]);
+      node.hidden = !u;
+      if (!u) return;
+      if (img.getAttribute("src") !== u) img.src = u;
+      const c = get();
+      img.style.objectFit = o.fit ? o.fit() : "cover";
+      img.style.objectPosition = `${c.x}% ${c.y}%`;
+      img.style.transformOrigin = `${c.x}% ${c.y}%`;
+      img.style.transform = `scale(${c.z / 100})`;
+      Object.entries(outs).forEach(([k, s]) => {
+        if (+s.r.value !== c[k]) s.r.value = c[k];
+        s.out.textContent = k === "z" ? `${c.z}%` : k === "x" ? (c.x < 50 ? `왼쪽 ${50 - c.x}` : c.x > 50 ? `오른쪽 ${c.x - 50}` : "가운데") : (c.y < 50 ? `위 ${50 - c.y}` : c.y > 50 ? `아래 ${c.y - 50}` : "가운데");
+      });
+    }
+  };
+  return box;
 }
 function fileField(obj, key, label, o = {}) {
   const inp = el("input", { class: "in", type: "text", value: obj[key] || "", placeholder: o.placeholder || "" });
@@ -354,7 +405,7 @@ function tabProfile() {
   return [
     ...head("프로필", "다이어리 프로필 페이지에 표시됩니다."),
     text(p, "mood", "오늘의 기분", { placeholder: "♡ 맑음", hint: "위쪽 <b>TODAY IS..</b> 옆에 붙습니다. 비우면 줄이 사라집니다." }),
-    imageField(p, "avatar", "프로필 이미지", { folder: "images/profile", hint: "정사각형 이미지를 추천합니다." }),
+    imageField(p, "avatar", "프로필 이미지", { folder: "images/profile", ratio: "1", hint: "아래 칸이 프로필에 보이는 모습입니다. 확대·좌우·위아래로 보이는 부분을 맞춰주세요." }),
     text(p, "name", "이름"),
     text(p, "handle", "아이디", { placeholder: "@my_id" }),
     text(p, "intro", "자기소개", { long: true }),
@@ -408,7 +459,7 @@ function tabHome() {
     text(h, "title", "제목", { placeholder: "Daily Note" }),
     text(h, "date", "날짜", { placeholder: "비워두면 오늘 날짜", hint: "예) 2026.11.26 · 비워두면 방문한 날의 날짜가 표시됩니다." }),
     textRow,
-    select(h, "fit", "이미지 맞춤", [["contain", "이미지 전체가 보이게"], ["cover", "칸을 꽉 채우게 (가장자리가 잘릴 수 있음)"]]),
+    (() => { const r = select(h, "fit", "이미지 맞춤", [["contain", "이미지 전체가 보이게"], ["cover", "칸을 꽉 채우게 (가장자리가 잘릴 수 있음)"]]); r.querySelector("select").addEventListener("change", () => renderPanel()); return r; })(),
     el("h3", null, `이미지 (${h.images.length}/${MAX_HOME_IMAGES})`),
     listEditor(h.images, {
       title: (m, i) => m.label || `이미지 ${i + 1}`,
@@ -419,7 +470,7 @@ function tabHome() {
       onChange: renderPanel,
       extra: multiUpload("이미지 여러 장 올리기", "images/home", (src) => h.images.push({ label: `이미지 ${h.images.length + 1}`, src, caption: "" }), () => MAX_HOME_IMAGES - h.images.length),
       render: (m, rt) => [
-        imageField(m, "src", "이미지", { folder: "images/home" }),
+        imageField(m, "src", "이미지", { folder: "images/home", ratio: "16 / 10", fit: () => h.fit, hint: "아래 칸은 홈 화면에 보이는 모습입니다. 이미지 맞춤이 \"칸을 꽉 채우게\"일 때 좌우·위아래 조절이 잘 보입니다." }),
         text(m, "label", "버튼 글자", { onInput: rt, hint: "이미지 위쪽 전환 버튼에 표시됩니다." }),
         text(m, "caption", "설명", { onInput: rt, hint: "이미지 아래 설명입니다. 한 줄일 때 화면에 딱 맞습니다." })
       ]
@@ -436,7 +487,7 @@ function tabGallery() {
       make: () => ({ src: "", title: "", desc: "", date: new Date().toISOString().slice(0, 10) }),
       addLabel: "+ 한 장 추가",
       extra: multiUpload("이미지 여러 장 올리기", "images/gallery", (src, f) => g.push({ src, title: stemOf(f.name), desc: "", date: new Date().toISOString().slice(0, 10) })),
-      render: (it, rt) => [imageField(it, "src", "이미지", { folder: "images/gallery" }), text(it, "title", "제목", { onInput: rt }), text(it, "desc", "설명", { long: true }), text(it, "date", "날짜", { type: "date", onInput: rt })]
+      render: (it, rt) => [imageField(it, "src", "이미지", { folder: "images/gallery", ratio: "1", hint: "아래 칸이 갤러리 썸네일입니다. 크게 보기에서는 원본 전체가 보입니다." }), text(it, "title", "제목", { onInput: rt }), text(it, "desc", "설명", { long: true }), text(it, "date", "날짜", { type: "date", onInput: rt })]
     })
   ];
 }
@@ -469,7 +520,7 @@ function tabPlaylist() {
       render: (t, rt) => [
         text(t, "title", "제목", { onInput: rt }),
         text(t, "artist", "아티스트", { onInput: rt }),
-        imageField(t, "cover", "커버", { folder: "images/covers" }),
+        imageField(t, "cover", "커버", { folder: "images/covers", ratio: "1", round: true }),
         fileField(t, "src", "음원", { accept: "audio/*", folder: "music", placeholder: "music/노래.mp3 · https://… · 유튜브 링크", button: "음원 올리기" })
       ]
     })
@@ -547,7 +598,7 @@ function tabLibrary(kind) {
         trpg ? text(it, "gm", "GM / KP") : null,
         trpg ? text(it, "players", "PL", { list: true, placeholder: "쉼표로 구분" }) : null,
         text(it, "tags", "태그", { list: true, placeholder: "쉼표로 구분" }),
-        imageField(it, "cover", "커버 이미지", { folder: "images/covers" }),
+        imageField(it, "cover", "커버 이미지", { folder: "images/covers", ratio: "3 / 1" }),
         text(it, "link", "외부 링크", { placeholder: "https://…" }),
         ...logField(it, kind),
         text(it, "content", "본문 / 요약", { long: true, placeholder: trpg ? "세션 요약이나 후기" : "글 본문" }),

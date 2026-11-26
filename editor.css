@@ -125,3 +125,12 @@ pre.rules{background:#fafafa;color:#333;border:1px solid var(--soft-line);border
   .row>label,.row>.lab{padding-top:0}
   .pv-hint{display:none}
 }
+.crop{grid-column:2;min-width:0;display:flex;gap:12px;align-items:center;margin-top:-2px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fafafa}
+.crop[hidden]{display:none}
+.crop-frame{flex:none;width:120px;overflow:hidden;border-radius:6px;background:#e9e9e9;border:1px solid var(--line)}
+.crop-frame.round{border-radius:50%}
+.crop-frame img{display:block;width:100%;height:100%;object-fit:cover}
+.crop-ctl{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.crop-ctl .btn{align-self:flex-start}
+.crop-sl{display:grid;grid-template-columns:44px 1fr 62px;gap:8px;align-items:center;width:100%;font-size:12px}
+.crop-sl input{width:100%;accent-color:var(--point)}

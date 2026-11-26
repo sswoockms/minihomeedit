@@ -48,9 +48,21 @@ const IC = {
   x: SV + '<path d="M6 6l12 12M18 6 6 18"/></svg>'
 };
 
-function thumb(src, cls = "", icon = IC.img) {
+function cropStyle(c) {
+  if (!c || typeof c !== "object") return "";
+  const n = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  const z = n(c.z, 100, 400, 100), x = n(c.x, 0, 100, 50), y = n(c.y, 0, 100, 50);
+  if (z === 100 && x === 50 && y === 50) return "";
+  return `object-position:${x}% ${y}%;transform:scale(${z / 100});transform-origin:${x}% ${y}%`;
+}
+function cropImg(src, c, attrs = "") {
+  const s = cropStyle(c);
+  const img = `<img src="${esc(safeUrl(src))}" ${attrs}${s ? ` style="${s}"` : ""}>`;
+  return s ? `<span class="crop">${img}</span>` : img;
+}
+function thumb(src, cls = "", icon = IC.img, crop) {
   return src
-    ? `<div class="${cls}"><img src="${esc(safeUrl(src))}" alt="" loading="lazy" draggable="false"></div>`
+    ? `<div class="${cls}">${cropImg(src, crop, 'alt="" loading="lazy" draggable="false"')}</div>`
     : `<div class="${cls} ph">${icon}</div>`;
 }
 function today() {
@@ -235,7 +247,7 @@ function renderProfile() {
   const like = chips(p.like, "like"), ng = chips(p.ng, "ng");
   $("#profile").innerHTML = `<div class="prof">
     ${p.mood ? `<div class="mood"><b>TODAY IS..</b> <span>${esc(p.mood)}</span></div>` : ""}
-    ${thumb(p.avatar, "av", IC.user)}
+    ${thumb(p.avatar, "av", IC.user, p.avatarCrop)}
     <div class="prof-name"><h2>${esc(p.name || "")}</h2>${p.handle ? `<small>${esc(p.handle)}</small>` : ""}</div>
     ${p.intro ? `<p class="intro">${esc(p.intro)}</p>` : ""}
     ${like ? `<div class="pl"><h3><span class="pl-like">♥</span> LIKE</h3><div class="chips">${like}</div></div>` : ""}
@@ -258,7 +270,7 @@ function renderHome(v) {
     ${imgs.length ? `
       ${imgs.length > 1 ? `<div class="seg" role="tablist" aria-label="이미지 선택"><span class="seg-ind" aria-hidden="true"></span>${imgs.map((m, i) => `<button role="tab" data-i="${i}" aria-selected="${i === 0}">${esc(m.label || `이미지 ${i + 1}`)}</button>`).join("")}</div>` : ""}
       <div class="slides fit-${fit}">
-        <div class="slide-track">${imgs.map((m, i) => `<button class="slide" data-i="${i}" aria-label="${esc(m.label || `이미지 ${i + 1}`)} 크게 보기">${m.src ? `<img src="${esc(safeUrl(m.src))}" alt="" draggable="false" ${i ? 'loading="lazy"' : ""}>` : `<div class="ph">${IC.img}<span>${esc(m.label || `이미지 ${i + 1}`)}</span></div>`}</button>`).join("")}</div>
+        <div class="slide-track">${imgs.map((m, i) => `<button class="slide" data-i="${i}" aria-label="${esc(m.label || `이미지 ${i + 1}`)} 크게 보기">${m.src ? cropImg(m.src, m.crop, `alt="" draggable="false" ${i ? 'loading="lazy"' : ""}`) : `<div class="ph">${IC.img}<span>${esc(m.label || `이미지 ${i + 1}`)}</span></div>`}</button>`).join("")}</div>
       </div>
       <p class="slide-cap"></p>` : ""}
   </div>`;
@@ -326,7 +338,7 @@ function renderGallery(v) {
   if (!items.length) { v.body.innerHTML = viewHead(tabName("gallery")) + `<div class="empty">등록된 이미지가 없습니다.</div>`; return; }
   const PER = 6;
   const pages = Math.ceil(items.length / PER);
-  const cell = (g, i) => `<button class="gal-item" data-i="${i}">${thumb(g.src, "gal-thumb")}<b>${esc(g.title || "")}</b></button>`;
+  const cell = (g, i) => `<button class="gal-item" data-i="${i}">${thumb(g.src, "gal-thumb", IC.img, g.crop)}<b>${esc(g.title || "")}</b></button>`;
   v.body.innerHTML = viewHead(tabName("gallery"), `${items.length}개`) + `
     <div class="gal-pages"><div class="gal-track">${Array.from({ length: pages }, (_, p) =>
       `<div class="gal" data-p="${p}">${items.slice(p * PER, p * PER + PER).map((g, k) => cell(g, p * PER + k)).join("")}</div>`).join("")}</div></div>
@@ -447,7 +459,7 @@ function renderMusic(v) {
       <div class="np-ctrl"><button data-c="prev" aria-label="이전 곡">${IC.prev}</button><button class="play" data-c="play" aria-label="재생">${IC.play}</button><button data-c="next" aria-label="다음 곡">${IC.next}</button></div>
       <div class="np-vol">${IC.vol}<input type="range" min="0" max="1" step="0.01" value="${P.audio.volume}" aria-label="볼륨"></div>
     </div>
-    <ol class="tracks">${list.map((t, i) => `<li><button class="track" data-i="${i}"><span class="no">${pad(i + 1)}</span>${thumb(t.cover, "tc", IC.note)}<span class="tt"><b>${esc(t.title || "")}</b><small>${esc(t.artist || "")}</small></span></button></li>`).join("")}</ol>
+    <ol class="tracks">${list.map((t, i) => `<li><button class="track" data-i="${i}"><span class="no">${pad(i + 1)}</span>${thumb(t.cover, "tc", IC.note, t.coverCrop)}<span class="tt"><b>${esc(t.title || "")}</b><small>${esc(t.artist || "")}</small></span></button></li>`).join("")}</ol>
   </div>`;
   const cover = $(".np-cover", v.body), seek = $(".np-bar input", v.body), playBtn = $(".play", v.body);
   const t1 = $(".t1", v.body), t2 = $(".t2", v.body);
@@ -457,7 +469,7 @@ function renderMusic(v) {
     if (type === "track" || type === "init") {
       $(".np-meta b", v.body).textContent = t.title || "";
       $(".np-meta span", v.body).textContent = t.artist || "";
-      cover.innerHTML = t.cover ? `<img src="${esc(safeUrl(t.cover))}" alt="">` : IC.note;
+      cover.innerHTML = t.cover ? cropImg(t.cover, t.coverCrop, `alt=""`) : IC.note;
       cover.classList.toggle("ph", !t.cover);
       $$(".track", v.body).forEach(b => b.classList.toggle("on", +b.dataset.i === P.st.idx));
       seek.disabled = P.isYt() || !t.src;
@@ -698,7 +710,7 @@ function renderLibrary(v, raw, kind) {
       : [val.date && `<span>${esc(val.date)}</span>`];
     view.innerHTML = `
       <button class="btn lib-back">‹ 목록</button>
-      ${val.cover ? `<img class="cover-img" src="${esc(safeUrl(val.cover))}" alt="">` : ""}
+      ${val.cover ? `<div class="cover-img">${cropImg(val.cover, val.coverCrop, `alt=""`)}</div>` : ""}
       <h3>${esc(val.title || "제목 없음")}</h3>
       <div class="lib-meta">${meta.filter(Boolean).join("")}${lk ? `<span class="lk-open">${IC.lock}열림</span>` : ""}</div>
       ${(val.tags || []).length ? `<div class="chips">${val.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join("")}</div>` : ""}
